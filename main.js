@@ -4039,8 +4039,8 @@ class Dreame extends utils.Adapter {
         this.getMap(device);
       }
       if (this.specStatusDict[device.did]) {
-        //split array in chunks of 50
-        const chunkSize = 50;
+        //split array in chunks of 10
+        const chunkSize = 10; // 50 props per request answered 80001 since 2026-12-14 (TA2k/ioBroker.dreame#209)
         for (let i = 0; i < this.specStatusDict[device.did].length; i += chunkSize) {
           const chunk = this.specStatusDict[device.did].slice(i, i + chunkSize);
 
