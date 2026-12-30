@@ -4144,25 +4144,43 @@ class Dreame extends utils.Adapter {
     return ['string', 'text'];
   }
   async connectMqtt() {
+    // A renewed token is only needed for the next connect. Replacing a working connection for
+    // it means subscribing again right after the old session has ended, and now and then that
+    // new subscription stays silent. A connection that never delivered is still replaced.
+    if (this.mqttClient && this.mqttClient.connected && this.mqttDelivers) {
+      this.mqttClient.options.username = this.session.uid;
+      this.mqttClient.options.password = this.session.access_token;
+      return;
+    }
     if (this.mqttClient) {
       this.mqttClient.end();
     }
     const url = this.brand.mqttFallback; // bindDomain host stopped pushing (TA2k/ioBroker.dreame#209)
-    this.mqttClient = mqtt.connect('mqtts://' + url, {
+    const client = mqtt.connect('mqtts://' + url, {
       clientId: 'p_' + crypto.randomBytes(8).toString('hex'),
       username: this.session.uid,
       password: this.session.access_token,
       rejectUnauthorized: false,
       reconnectPeriod: 10000,
     });
+    this.mqttClient = client;
+    this.mqttDelivers = false;
     this.mqttClient.on('connect', () => {
       this.log.info('Connected to MQTT');
+      this.mqttDelivers = false;
       for (const device of this.deviceArray) {
-        this.mqttClient.subscribe(`/status/${device.did}/${this.session.uid}/${device.model}/eu/`);
+        client.subscribe(`/status/${device.did}/${this.session.uid}/${device.model}/eu/`, (error) => {
+          if (error) {
+            this.log.warn(`MQTT subscription for ${device.model} failed: ${error.message}`);
+          }
+        });
       }
     });
     this.mqttClient.on('message', async (topic, message) => {
       // message is Buffer
+      if (client === this.mqttClient) {
+        this.mqttDelivers = true;
+      }
       this.log.debug(topic.toString());
       this.log.debug(message.toString());
       /*
@@ -6685,6 +6703,10 @@ class Dreame extends utils.Adapter {
                 ],
               },
             });
+            this.refreshTimeout = this.setTimeout(async () => {
+              this.log.info('Update devices');
+              await this.updateDevicesViaSpec();
+            }, 10 * 1000);
             return;
           }
         }
