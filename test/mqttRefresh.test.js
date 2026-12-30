@@ -119,6 +119,18 @@ describe('MQTT connection across a token refresh', () => {
     assert.equal(clients[1].options.password, 'token-2');
   });
 
+  it('replaces a connection that fell silent after an earlier refresh', async () => {
+    const c = adapter();
+    await c.connectMqtt();
+    clients[0].open();
+    clients[0].deliver(1);
+    await c.refreshToken();
+    assert.equal(clients.length, 1);
+    await c.refreshToken();
+    assert.equal(clients.length, 2);
+    assert.equal(clients[0].ended, 1);
+  });
+
   it('counts the delivery anew after every reconnect', async () => {
     const c = adapter();
     await c.connectMqtt();

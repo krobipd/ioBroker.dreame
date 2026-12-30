@@ -4146,10 +4146,12 @@ class Dreame extends utils.Adapter {
   async connectMqtt() {
     // A renewed token is only needed for the next connect. Replacing a working connection for
     // it means subscribing again right after the old session has ended, and now and then that
-    // new subscription stays silent. A connection that never delivered is still replaced.
+    // new subscription stays silent. A connection without a message since the last refresh is
+    // still replaced, so one that fell silent recovers.
     if (this.mqttClient && this.mqttClient.connected && this.mqttDelivers) {
       this.mqttClient.options.username = this.session.uid;
       this.mqttClient.options.password = this.session.access_token;
+      this.mqttDelivers = false;
       return;
     }
     if (this.mqttClient) {
